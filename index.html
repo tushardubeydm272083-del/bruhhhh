@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OptiSched — Organization Timetable Scheduler</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- CSS Style -->
+    <link rel="stylesheet" href="index.css">
+    <!-- SheetJS (xlsx) CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+</head>
+<body>
+    <header class="app-header">
+        <div class="header-container">
+            <div class="logo-area">
+                <div class="logo-icon">
+                    <i data-lucide="calendar-days"></i>
+                </div>
+                <div>
+                    <h1>OptiSched</h1>
+                    <p class="tagline">Enterprise Timetable Optimizer</p>
+                </div>
+            </div>
+            <div class="header-actions">
+                <button id="btn-how-to-use" class="btn btn-secondary">
+                    <i data-lucide="help-circle"></i>
+                    <span>How to Use</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="app-container">
+        <!-- Dashboard Top Section -->
+        <section class="dashboard-grid">
+            <!-- Upload & Setup Card -->
+            <div class="card upload-card">
+                <div class="card-header">
+                    <div class="card-title-icon"><i data-lucide="file-spreadsheet"></i></div>
+                    <div>
+                        <h2>Data Source</h2>
+                        <p>Upload your organization's schedule template</p>
+                    </div>
+                </div>
+                <div class="card-body">
+                    <div class="template-actions">
+                        <button id="btn-download-template" class="btn btn-outline btn-full">
+                            <i data-lucide="download"></i>
+                            <span>Download Excel Template</span>
+                        </button>
+                    </div>
+                    <div class="dropzone" id="excel-dropzone">
+                        <input type="file" id="file-input" accept=".xlsx" style="display: none;">
+                        <i data-lucide="upload-cloud" class="dropzone-icon"></i>
+                        <p class="dropzone-text">Drag & drop your Excel file here or <span class="browse-link">browse</span></p>
+                        <p class="dropzone-subtext">Supports .xlsx workbooks only</p>
+                    </div>
+                    <div id="file-info" class="file-info-badge" style="display: none;">
+                        <i data-lucide="check-circle" class="success-icon"></i>
+                        <span id="file-name-text">filename.xlsx</span>
+                        <button id="btn-remove-file" class="btn-icon"><i data-lucide="x"></i></button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Stats & Preview Summary Card -->
+            <div class="card stats-card disabled" id="stats-card">
+                <div class="card-header">
+                    <div class="card-title-icon"><i data-lucide="database"></i></div>
+                    <div>
+                        <h2>Workbook Summary</h2>
+                        <p>Parsed resources, tasks, and constraints</p>
+                    </div>
+                </div>
+                <div class="card-body stats-body">
+                    <div class="stat-item">
+                        <div class="stat-icon"><i data-lucide="users"></i></div>
+                        <div class="stat-details">
+                            <span class="stat-value" id="stat-resources">-</span>
+                            <span class="stat-label">Resources / Staff</span>
+                        </div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-icon"><i data-lucide="check-square"></i></div>
+                        <div class="stat-details">
+                            <span class="stat-value" id="stat-tasks">-</span>
+                            <span class="stat-label">Total Tasks</span>
+                        </div>
+                    </div>
+                    <div class="stat-item">
+                        <div class="stat-icon"><i data-lucide="sliders"></i></div>
+                        <div class="stat-details">
+                            <span class="stat-value" id="stat-constraints">-</span>
+                            <span class="stat-label">Constraints Active</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Generator Actions Card -->
+            <div class="card action-card disabled" id="action-card">
+                <div class="card-header">
+                    <div class="card-title-icon"><i data-lucide="cpu"></i></div>
+                    <div>
+                        <h2>Engine Configuration</h2>
+                        <p>Run optimization and resolve schedules</p>
+                    </div>
+                </div>
+                <div class="card-body action-body">
+                    <div class="form-group">
+                        <label for="select-horizon">
+                            Scheduling Week
+                            <i data-lucide="info" class="info-icon" data-info="Define the schedule block. Default covers a standard 7-day schedule (Mon-Sun)."></i>
+                        </label>
+                        <select id="select-horizon" class="form-control">
+                            <option value="weekly">Standard Weekly (Mon - Sun)</option>
+                            <option value="weekdays">Weekdays Only (Mon - Fri)</option>
+                        </select>
+                    </div>
+                    <button id="btn-generate" class="btn btn-primary btn-full btn-large">
+                        <i data-lucide="sparkles"></i>
+                        <span>Generate Optimized Schedule</span>
+                    </button>
+                    <div id="solver-loader" class="loader-container" style="display: none;">
+                        <div class="spinner"></div>
+                        <p>Optimizing constraints and timetables...</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Validation Error Panel -->
+        <section id="validation-error-panel" class="validation-error-panel" style="display: none;">
+            <div class="alert alert-danger">
+                <div class="alert-header">
+                    <i data-lucide="alert-triangle" class="alert-icon"></i>
+                    <h3>Data Validation Failed</h3>
+                </div>
+                <p class="alert-desc">We found errors in the uploaded workbook. Please fix them in Excel and re-upload.</p>
+                <div class="table-container">
+                    <table class="error-table">
+                        <thead>
+                            <tr>
+                                <th>Sheet</th>
+                                <th>Row</th>
+                                <th>Field/Column</th>
+                                <th>Invalid Value</th>
+                                <th>Remedy Instruction</th>
+                            </tr>
+                        </thead>
+                        <tbody id="validation-errors-tbody">
+                            <!-- Dynamic rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- Results & Visualization Area -->
+        <section id="results-section" class="results-section" style="display: none;">
+            <div class="results-header-actions">
+                <div class="tabs">
+                    <button class="tab-btn active" data-tab="timetable">
+                        <i data-lucide="calendar"></i>
+                        <span>Visual Timetable</span>
+                    </button>
+                    <button class="tab-btn" data-tab="violations">
+                        <i data-lucide="alert-circle"></i>
+                        <span>Violations Report</span>
+                        <span class="badge" id="violations-count-badge">0</span>
+                    </button>
+                    <button class="tab-btn" data-tab="raw-data">
+                        <i data-lucide="database"></i>
+                        <span>Inspect Source Data</span>
+                    </button>
+                </div>
+                <button id="btn-export-excel" class="btn btn-success">
+                    <i data-lucide="file-output"></i>
+                    <span>Export Schedule to Excel</span>
+                </button>
+            </div>
+
+            <!-- Tab content: Timetable Grid -->
+            <div class="tab-content active" id="tab-timetable">
+                <div class="timetable-controls">
+                    <div class="control-group">
+                        <label for="filter-resource">View Resource Schedule:</label>
+                        <select id="filter-resource" class="form-control">
+                            <option value="all">Show All Resources</option>
+                        </select>
+                    </div>
+                    <div class="timetable-legend">
+                        <span class="legend-item"><span class="legend-color high"></span> High Priority</span>
+                        <span class="legend-item"><span class="legend-color medium"></span> Medium Priority</span>
+                        <span class="legend-item"><span class="legend-color low"></span> Low Priority</span>
+                        <span class="legend-item"><span class="legend-color conflict"></span> Violation / Relaxation</span>
+                    </div>
+                </div>
+
+                <div id="timetable-view-container">
+                    <!-- Dynamic Timetables (Calendar grids or schedules grouped by Resource) -->
+                </div>
+            </div>
+
+            <!-- Tab content: Violations -->
+            <div class="tab-content" id="tab-violations">
+                <div class="violations-summary-card">
+                    <div class="violations-metric">
+                        <span class="metric-number" id="metric-violations-count">0</span>
+                        <span class="metric-label">Total Constraint Violations</span>
+                    </div>
+                    <div class="violations-explanation">
+                        <h4>Constraint Satisfaction Report</h4>
+                        <p>To produce the most feasible schedule under conflicting constraints, the engine relaxed the softest constraints where necessary. The table below lists all adjustments made.</p>
+                    </div>
+                </div>
+                <div class="table-container">
+                    <table class="report-table">
+                        <thead>
+                            <tr>
+                                <th>Severity</th>
+                                <th>Task ID / Name</th>
+                                <th>Assigned Resource</th>
+                                <th>Constraint Type</th>
+                                <th>Detailed Justification & Reason</th>
+                            </tr>
+                        </thead>
+                        <tbody id="violations-tbody">
+                            <!-- Dynamic rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- Tab content: Raw Data -->
+            <div class="tab-content" id="tab-raw-data">
+                <div class="inspector-tabs">
+                    <button class="ins-tab-btn active" data-ins-tab="resources">Resources</button>
+                    <button class="ins-tab-btn" data-ins-tab="tasks">Tasks</button>
+                    <button class="ins-tab-btn" data-ins-tab="constraints">Constraints</button>
+                </div>
+                <div class="inspector-content active" id="ins-tab-resources">
+                    <div class="table-container">
+                        <table class="data-table" id="table-raw-resources">
+                            <!-- Dynamic table headers/body -->
+                        </table>
+                    </div>
+                </div>
+                <div class="inspector-content" id="ins-tab-tasks">
+                    <div class="table-container">
+                        <table class="data-table" id="table-raw-tasks">
+                            <!-- Dynamic table headers/body -->
+                        </table>
+                    </div>
+                </div>
+                <div class="inspector-content" id="ins-tab-constraints">
+                    <div class="table-container">
+                        <table class="data-table" id="table-raw-constraints">
+                            <!-- Dynamic table headers/body -->
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- How to Use Modal -->
+    <div class="modal-overlay" id="how-to-use-modal" style="display: none;">
+        <div class="modal">
+            <div class="modal-header">
+                <div class="modal-title-icon"><i data-lucide="book-open"></i></div>
+                <h3>How to Use OptiSched</h3>
+                <button class="modal-close" id="btn-close-modal"><i data-lucide="x"></i></button>
+            </div>
+            <div class="modal-body">
+                <ol class="setup-steps">
+                    <li>
+                        <div class="step-num">1</div>
+                        <div class="step-content">
+                            <h4>Download the Template</h4>
+                            <p>Click the <strong>"Download Excel Template"</strong> button. This gives you a structured workbook with the correct column headers and a pre-filled sample row to guide you.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="step-num">2</div>
+                        <div class="step-content">
+                            <h4>Fill in Your Data</h4>
+                            <p>Open the Excel file and fill out the three worksheets:</p>
+                            <ul>
+                                <li><strong>Resources:</strong> Detail your staff, their skills, category, availability and daily hour limits.</li>
+                                <li><strong>Tasks:</strong> Enter your tasks/appointments, duration in minutes, required skills, priority and shift preferences.</li>
+                                <li><strong>Constraints:</strong> Add specific organizational boundaries like breaks, start/end shift limits, or specific staff off-times.</li>
+                            </ul>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="step-num">3</div>
+                        <div class="step-content">
+                            <h4>Upload & Validate</h4>
+                            <p>Drag your completed Excel sheet into the dropzone. The application will instantly validate all columns, types, and values, flagging errors down to the exact row/column number.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="step-num">4</div>
+                        <div class="step-content">
+                            <h4>Run Optimizer</h4>
+                            <p>Select your scheduling horizon and click <strong>"Generate Optimized Schedule"</strong>. The CSP optimization engine will build a conflict-free timetable or relaxed assignments with transparent violation tags.</p>
+                        </div>
+                    </li>
+                    <li>
+                        <div class="step-num">5</div>
+                        <div class="step-content">
+                            <h4>Inspect & Export</h4>
+                            <p>View the schedules in the calendar grid, review any constraint violations, and download the optimized schedule directly back to an Excel file.</p>
+                        </div>
+                    </li>
+                </ol>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="btn-modal-got-it">Got it, thanks!</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script loading -->
+    <script src="template.js"></script>
+    <script src="parser.js"></script>
+    <script src="engine.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
